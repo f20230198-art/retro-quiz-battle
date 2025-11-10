@@ -1,0 +1,200 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Global styles for 8-bit retro theme */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Press Start 2P', cursive;
+  background-color: #1a1a2e;
+  color: #00ff41;
+  overflow-x: hidden;
+}
+
+/* Smooth scrolling */
+html {
+  scroll-behavior: smooth;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 12px;
+}
+
+::-webkit-scrollbar-track {
+  background: #16213e;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #e94560;
+  border-radius: 6px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #ff5577;
+}
+
+/* Disable text selection for better game feel */
+.no-select {
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+}
+
+/* Pixel perfect rendering */
+.pixel-perfect {
+  image-rendering: pixelated;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: crisp-edges;
+}
+
+/* Retro button base styles */
+.retro-button {
+  @apply px-6 py-3 font-pixel text-sm border-4 border-current transition-all duration-100;
+  @apply hover:translate-x-1 hover:translate-y-1 active:translate-x-2 active:translate-y-2;
+  box-shadow: 4px 4px 0px currentColor;
+}
+
+.retro-button:hover {
+  box-shadow: 2px 2px 0px currentColor;
+}
+
+.retro-button:active {
+  box-shadow: 0px 0px 0px currentColor;
+}
+
+/* Retro input styles */
+.retro-input {
+  @apply px-4 py-3 font-pixel text-sm border-4 border-retro-accent bg-retro-primary;
+  @apply focus:outline-none focus:border-retro-success;
+}
+
+/* Animations */
+@keyframes blink {
+  0%, 50% { opacity: 1; }
+  51%, 100% { opacity: 0; }
+}
+
+.blink {
+  animation: blink 1s infinite;
+}
+
+@keyframes slideInUp {
+  from {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.slide-in-up {
+  animation: slideInUp 0.3s ease-out;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-10px); }
+  75% { transform: translateX(10px); }
+}
+
+.shake {
+  animation: shake 0.3s ease-in-out;
+}
+
+@keyframes pulse-glow {
+  0%, 100% {
+    box-shadow: 0 0 5px currentColor, 0 0 10px currentColor;
+  }
+  50% {
+    box-shadow: 0 0 20px currentColor, 0 0 30px currentColor;
+  }
+}
+
+.pulse-glow {
+  animation: pulse-glow 2s ease-in-out infinite;
+}
+
+/* Pixel art background pattern */
+.pixel-bg {
+  background-image: 
+    linear-gradient(45deg, #16213e 25%, transparent 25%),
+    linear-gradient(-45deg, #16213e 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #16213e 75%),
+    linear-gradient(-45deg, transparent 75%, #16213e 75%);
+  background-size: 20px 20px;
+  background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+}
+
+/* Retro card */
+.retro-card {
+  @apply border-4 border-retro-accent bg-retro-primary p-6;
+  box-shadow: 8px 8px 0px rgba(233, 69, 96, 0.5);
+}
+
+/* Score display */
+.score-display {
+  @apply text-2xl font-pixel text-retro-success;
+  text-shadow: 2px 2px 0px rgba(0, 255, 65, 0.5);
+}
+
+/* Question number badge */
+.question-badge {
+  @apply inline-block px-4 py-2 border-4 border-current bg-retro-secondary;
+  box-shadow: 4px 4px 0px currentColor;
+}
+
+/* Drag and drop styles */
+.draggable {
+  cursor: grab;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.draggable:active {
+  cursor: grabbing;
+  transform: scale(1.05);
+}
+
+.drop-zone {
+  @apply border-4 border-dashed border-retro-accent p-4 min-h-[100px];
+  transition: all 0.3s;
+}
+
+.drop-zone.drag-over {
+  @apply bg-retro-secondary border-retro-success;
+  box-shadow: inset 0 0 20px rgba(0, 255, 65, 0.3);
+}
+
+/* Mobile responsive text */
+@media (max-width: 640px) {
+  .font-pixel {
+    font-size: 8px;
+  }
+  
+  .retro-button {
+    @apply px-4 py-2 text-xs;
+  }
+}
+
+/* Loading spinner */
+.spinner {
+  border: 4px solid #16213e;
+  border-top: 4px solid #00ff41;
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
