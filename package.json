@@ -4,6 +4,7 @@
   "description": "2-player interactive quiz web app with 8-bit retro style",
   "private": true,
   "dependencies": {
+    "firebase": "^12.5.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-scripts": "5.0.1",

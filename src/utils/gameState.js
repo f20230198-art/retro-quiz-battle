@@ -1,18 +1,20 @@
 /**
- * Game State Management
- * Handles real-time synchronization across devices using localStorage
- * For production, replace with Socket.io or Firebase for true real-time sync
+ * Game State Management with Firebase
+ * Handles real-time synchronization across devices using Firebase
+ * Falls back to localStorage if Firebase is not configured
  */
 
+import { saveStateToFirebase, subscribeToGameState, isFirebaseConfigured } from './firebase';
+
 const STORAGE_KEY = 'retro-quiz-game-state';
-const SYNC_INTERVAL = 500; // Poll every 500ms for changes
+const GAME_ID = 'default-game'; // Can be made dynamic for multiple games
 
 /**
  * Initial game state structure
  */
 export const INITIAL_STATE = {
   // Game metadata
-  gameId: null,
+  gameId: GAME_ID,
   status: 'lobby', // lobby, playing, paused, finished
   currentRound: 0,
   
@@ -47,7 +49,7 @@ export const INITIAL_STATE = {
   
   // Timer (90 seconds per round)
   timer: {
-    duration: 90, // 1 minute 30 seconds
+    duration: 90,
     remaining: 90,
     isActive: false
   },
@@ -58,14 +60,26 @@ export const INITIAL_STATE = {
 };
 
 /**
- * Save state to localStorage
+ * Save state to Firebase or localStorage
  */
-export const saveState = (state) => {
+export const saveState = async (state) => {
   try {
     const stateWithTimestamp = {
       ...state,
       lastUpdate: Date.now()
     };
+
+    // Try Firebase first
+    if (isFirebaseConfigured()) {
+      const success = await saveStateToFirebase(GAME_ID, stateWithTimestamp);
+      if (success) {
+        // Also save to localStorage as backup
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(stateWithTimestamp));
+        return true;
+      }
+    }
+
+    // Fallback to localStorage
     localStorage.setItem(STORAGE_KEY, JSON.stringify(stateWithTimestamp));
     return true;
   } catch (error) {
@@ -75,7 +89,7 @@ export const saveState = (state) => {
 };
 
 /**
- * Load state from localStorage
+ * Load state from localStorage (initial load)
  */
 export const loadState = () => {
   try {
@@ -91,48 +105,63 @@ export const loadState = () => {
 };
 
 /**
+ * Subscribe to real-time state changes
+ */
+export const subscribeToState = (callback) => {
+  if (isFirebaseConfigured()) {
+    // Subscribe to Firebase updates
+    return subscribeToGameState(GAME_ID, (data) => {
+      // Update localStorage as backup
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      callback(data);
+    });
+  } else {
+    // Fallback: poll localStorage for changes
+    const interval = setInterval(() => {
+      const state = loadState();
+      callback(state);
+    }, 500);
+
+    return () => clearInterval(interval);
+  }
+};
+
+/**
  * Reset game state
  */
-export const resetState = () => {
-  const newState = {
-    ...INITIAL_STATE,
-    gameId: generateGameId(),
-    lastUpdate: Date.now()
-  };
-  saveState(newState);
+export const resetState = async () => {
+  const newState = { ...INITIAL_STATE, gameId: GAME_ID };
+  await saveState(newState);
   return newState;
 };
 
 /**
- * Update player data
+ * Update player information
  */
-export const updatePlayer = (playerId, updates) => {
+export const updatePlayer = async (playerId, updates) => {
   const state = loadState();
   state.players[playerId] = {
     ...state.players[playerId],
     ...updates
   };
-  saveState(state);
+  await saveState(state);
   return state;
 };
 
 /**
  * Update game status
  */
-export const updateGameStatus = (status) => {
+export const updateGameStatus = async (status) => {
   const state = loadState();
   state.status = status;
-  if (status === 'playing' && !state.startTime) {
-    state.startTime = Date.now();
-  }
-  saveState(state);
+  await saveState(state);
   return state;
 };
 
 /**
  * Record player answer
  */
-export const recordAnswer = (playerId, questionId, isCorrect, points) => {
+export const recordAnswer = async (playerId, questionId, isCorrect, points) => {
   const state = loadState();
   const player = state.players[playerId];
   
@@ -149,165 +178,129 @@ export const recordAnswer = (playerId, questionId, isCorrect, points) => {
   }
   
   // Check if player completed all questions - auto-win
-  const totalQuestions = state.questionOrder.length || 9; // 9 questions total
+  const totalQuestions = state.questionOrder.length || 9;
   if (player.completedQuestions.length >= totalQuestions) {
     state.status = 'finished';
     state.timer.isActive = false;
   }
   
-  saveState(state);
+  await saveState(state);
   return state;
 };
 
 /**
  * Move player to next question
  */
-export const moveToNextQuestion = (playerId) => {
+export const moveToNextQuestion = async (playerId) => {
   const state = loadState();
   state.players[playerId].currentQuestion += 1;
-  saveState(state);
+  await saveState(state);
   return state;
 };
 
 /**
  * Set question order for the round
  */
-export const setQuestionOrder = (questionIds) => {
+export const setQuestionOrder = async (questionIds) => {
   const state = loadState();
   state.questionOrder = questionIds;
-  saveState(state);
+  await saveState(state);
   return state;
 };
 
 /**
  * Toggle pause state
  */
-export const togglePause = () => {
+export const togglePause = async () => {
   const state = loadState();
   state.admin.isPaused = !state.admin.isPaused;
-  if (state.admin.isPaused) {
-    state.status = 'paused';
-  } else {
-    state.status = 'playing';
-  }
-  saveState(state);
+  await saveState(state);
   return state;
 };
 
 /**
- * Check if both players are ready
+ * Start new round
  */
-export const checkPlayersReady = () => {
+export const startNewRound = async () => {
   const state = loadState();
-  const p1Ready = state.players.player1.name && state.players.player1.isReady;
-  const p2Ready = state.players.player2.name && state.players.player2.isReady;
-  state.admin.canStart = p1Ready && p2Ready;
-  saveState(state);
-  return state.admin.canStart;
-};
-
-/**
- * Generate unique game ID
- */
-export const generateGameId = () => {
-  return `game-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-};
-
-/**
- * Subscribe to state changes
- * Calls callback whenever state changes
- */
-export const subscribeToState = (callback) => {
-  let lastState = JSON.stringify(loadState());
   
-  const checkForChanges = () => {
-    const currentState = JSON.stringify(loadState());
-    if (currentState !== lastState) {
-      lastState = currentState;
-      callback(JSON.parse(currentState));
-    }
+  // Reset player progress but keep names
+  Object.keys(state.players).forEach(playerId => {
+    state.players[playerId] = {
+      ...state.players[playerId],
+      currentQuestion: 0,
+      score: 0,
+      answers: [],
+      completedQuestions: [],
+      isReady: false
+    };
+  });
+  
+  state.status = 'lobby';
+  state.currentRound += 1;
+  state.startTime = null;
+  state.timer = {
+    duration: 90,
+    remaining: 90,
+    isActive: false
   };
   
-  const intervalId = setInterval(checkForChanges, SYNC_INTERVAL);
-  
-  // Return unsubscribe function
-  return () => clearInterval(intervalId);
+  await saveState(state);
+  return state;
 };
 
 /**
- * Get current question for player
+ * Start game
  */
-export const getCurrentQuestion = (playerId, questions) => {
+export const startGame = async () => {
   const state = loadState();
-  const player = state.players[playerId];
-  const questionIndex = player.currentQuestion;
-  
-  if (questionIndex >= state.questionOrder.length) {
-    return null; // Player finished all questions
-  }
-  
-  const questionId = state.questionOrder[questionIndex];
-  return questions.find(q => q.id === questionId);
-};
-
-/**
- * Check if game is finished
- */
-export const isGameFinished = () => {
-  const state = loadState();
-  const p1Finished = state.players.player1.currentQuestion >= state.questionOrder.length;
-  const p2Finished = state.players.player2.currentQuestion >= state.questionOrder.length;
-  return p1Finished && p2Finished;
+  state.status = 'playing';
+  state.startTime = Date.now();
+  state.timer.isActive = true;
+  state.timer.remaining = state.timer.duration;
+  await saveState(state);
+  return state;
 };
 
 /**
  * Get winner
  */
-export const getWinner = () => {
-  const state = loadState();
+export const getWinner = (state) => {
   const p1Score = state.players.player1.score;
   const p2Score = state.players.player2.score;
   
-  if (p1Score > p2Score) {
-    return { winner: 'player1', name: state.players.player1.name, score: p1Score };
-  } else if (p2Score > p1Score) {
-    return { winner: 'player2', name: state.players.player2.name, score: p2Score };
-  } else {
-    return { winner: 'tie', score: p1Score };
-  }
+  if (p1Score > p2Score) return 'player1';
+  if (p2Score > p1Score) return 'player2';
+  return 'tie';
 };
 
 /**
- * Update timer
+ * Timer management
  */
-export const updateTimer = (remaining) => {
+export const updateTimer = async (remaining) => {
   const state = loadState();
-  state.timer.remaining = remaining;
-  if (remaining <= 0) {
+  state.timer.remaining = Math.max(0, remaining);
+  
+  if (state.timer.remaining <= 0) {
     state.timer.isActive = false;
     state.status = 'finished';
   }
-  saveState(state);
+  
+  await saveState(state);
   return state;
 };
 
-/**
- * Start timer
- */
-export const startTimer = () => {
+export const startTimer = async () => {
   const state = loadState();
   state.timer.isActive = true;
   state.timer.remaining = state.timer.duration;
-  saveState(state);
+  await saveState(state);
   return state;
 };
 
-/**
- * Stop timer
- */
-export const stopTimer = () => {
+export const stopTimer = async () => {
   const state = loadState();
   state.timer.isActive = false;
-  saveState(state);
+  await saveState(state);
   return state;
 };
